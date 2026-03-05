@@ -167,7 +167,7 @@ function MysticMap({ unlockedLevel, completedLevels, playerStats, onSelectLevel 
 
   return (
     <div className="relative h-screen w-full max-w-[390px] mx-auto overflow-hidden bg-[#051510] font-sans text-white select-none shadow-2xl flex flex-col items-center">
-      <PhaserCanvas />
+      <PhaserCanvas board={[]} selected={null} onSelect={() => {}} />
       <div 
         className="absolute inset-0 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: `url(${bgMysticForest})` }}
@@ -509,7 +509,7 @@ function Battle({ level, playerStats, onWin, onExit }: { level: number; playerSt
       className="w-full h-[100dvh] relative bg-cover bg-center overflow-hidden flex justify-start sm:max-w-md mx-auto shadow-2xl"
       style={{ backgroundImage: `url(${bgMystic})` }}
     >
-      <PhaserCanvas />
+      <PhaserCanvas board={board} selected={selected} onSelect={handleSelect} />
       <AnimatePresence>
         {particles.map(p => (
           <motion.div
