@@ -29,7 +29,6 @@ class GameScene extends Phaser.Scene {
   preload() {
     const colors = ['blue', 'red', 'green', 'purple', 'yellow', 'cyan'];
     colors.forEach(color => {
-      // Use a generated texture if the file is missing
       this.load.image(color, `/gems/${color}.png`);
     });
   }
@@ -53,10 +52,21 @@ class GameScene extends Phaser.Scene {
       graphics.generateTexture(`fallback-${name}`, 70, 70);
     });
 
+    // Sparkle particle effect
+    this.add.particles(0, 0, 'fallback-white', {
+      emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(0, 0, 70, 70) },
+      scale: { start: 0.2, end: 0 },
+      alpha: { start: 1, end: 0 },
+      lifespan: 500,
+      blendMode: 'ADD',
+      frequency: -1
+    });
+
     this.updateBoard(this.boardData, this.selected);
   }
 
   updateBoard(board: { id: string; type: GemType }[][], selected: { r: number; c: number } | null) {
+    const oldBoard = this.boardData;
     this.boardData = board;
     this.selected = selected;
     if (!this.scene.isActive('GameScene')) return;
@@ -68,29 +78,65 @@ class GameScene extends Phaser.Scene {
         if (gem.type === 'empty') return;
         currentIds.add(gem.id);
 
-        const x = this.startX + c * this.cellSize;
-        const y = this.startY + r * this.cellSize;
+        const targetX = this.startX + c * this.cellSize;
+        const targetY = this.startY + r * this.cellSize;
 
         let sprite = this.gems.get(gem.id);
         if (!sprite) {
+          // Gem falling from above
           const texture = this.textures.exists(gem.type) ? gem.type : `fallback-${gem.type}`;
-          sprite = this.add.sprite(x, y, texture);
+          sprite = this.add.sprite(targetX, targetY - 200, texture);
           sprite.setInteractive();
           sprite.on('pointerdown', () => this.onSelectCallback?.(r, c));
           this.gems.set(gem.id, sprite);
+          
+          this.tweens.add({
+            targets: sprite,
+            y: targetY,
+            duration: 400,
+            ease: 'Bounce.easeOut'
+          });
+        } else {
+          // Gem Swap or Fall animation
+          if (sprite.x !== targetX || sprite.y !== targetY) {
+            this.tweens.add({
+              targets: sprite,
+              x: targetX,
+              y: targetY,
+              duration: 300,
+              ease: 'Power2'
+            });
+          }
         }
 
-        sprite.setPosition(x, y);
         sprite.setScale(isSelected(r, c, selected) ? 1.2 : 1.0);
-        sprite.setAlpha(1);
       });
     });
 
-    // Remove gems that are no longer in the board
+    // Remove gems with animation
     for (const [id, sprite] of this.gems.entries()) {
       if (!currentIds.has(id)) {
-        sprite.destroy();
-        this.gems.delete(id);
+        // Disappearance effect
+        this.tweens.add({
+          targets: sprite,
+          scale: 0,
+          alpha: 0,
+          duration: 300,
+          onComplete: () => {
+            sprite.destroy();
+            this.gems.delete(id);
+          }
+        });
+        
+        // Simple sparkle at position
+        const emitter = this.add.particles(sprite.x, sprite.y, 'fallback-yellow', {
+          speed: { min: -100, max: 100 },
+          scale: { start: 0.1, end: 0 },
+          lifespan: 400,
+          quantity: 5,
+          blendMode: 'ADD'
+        });
+        this.time.delayedCall(400, () => emitter.destroy());
       }
     }
   }
@@ -150,7 +196,7 @@ const PhaserCanvas: React.FC<PhaserCanvasProps> = ({ board, selected, onSelect }
         top: 0,
         left: 0,
         zIndex: 5,
-        pointerEvents: 'none' // Allow clicks to pass through except where handled by Phaser
+        pointerEvents: 'none'
       }} 
     />
   );
